@@ -1235,3 +1235,238 @@ details.collapsible .event-card-grid {
     padding: 14px;
   }
 }
+
+/* Self-Service: mobile-first 3-state reflow (Phone -> Tablet -> Desktop) */
+.self-page {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 16px 14px calc(108px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.self-page-centered {
+  max-width: 520px;
+  padding-top: 28px;
+}
+
+.self-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.self-title {
+  margin: 0;
+  font-size: clamp(1.35rem, 4.5vw, 1.9rem);
+  line-height: 1.2;
+}
+
+.self-subtitle {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: clamp(0.9rem, 2.5vw, 1rem);
+}
+
+.self-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+}
+
+.self-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.self-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.self-label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.self-table-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.self-table-chip {
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.92rem;
+  cursor: pointer;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.self-table-chip:active {
+  transform: scale(0.98);
+}
+
+.self-table-chip.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #1c1302;
+}
+
+.self-category {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.self-drink-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.self-drink-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 12px 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.self-drink-card:active {
+  background: #232327;
+}
+
+.self-drink-card.in-cart {
+  border-color: var(--accent);
+}
+
+.self-drink-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.self-drink-info .drink-name {
+  overflow-wrap: anywhere;
+}
+
+.self-qty-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.self-qty-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.self-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 70;
+  background: rgba(18, 18, 20, 0.94);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--border);
+  padding: 10px 14px max(12px, env(safe-area-inset-bottom));
+}
+
+.self-footer-inner {
+  width: 100%;
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+.self-done {
+  gap: 16px;
+}
+
+/* Tablet breakpoint: content naturally fits multi-column */
+@media (min-width: 600px) {
+  .self-page {
+    padding: 24px 20px calc(112px + env(safe-area-inset-bottom));
+    gap: 20px;
+  }
+
+  .self-setup {
+    padding: 18px;
+  }
+
+  .self-table-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .self-drink-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+
+/* Desktop breakpoint */
+@media (min-width: 900px) {
+  .self-table-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Benachrichtigungs-Banner (Kellner) */
+.notify-permission-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid var(--accent);
+  flex-wrap: wrap;
+}
+
+.notify-permission-banner p {
+  margin: 0;
+  font-size: 0.92rem;
+  color: var(--text);
+  flex: 1;
+  min-width: 180px;
+}
+
+.notify-permission-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+

@@ -109,6 +109,15 @@ export function renderSelectEventPage(container, ctx) {
         openingId = eventId;
         draw();
 
+        // Beim Betreten als Kellner direkt im Klick-Event nach Benachrichtigungszugriff fragen
+        if (role === "kellner" && "Notification" in window && Notification.permission === "default") {
+          try {
+            await Notification.requestPermission();
+          } catch {
+            // optional – Banner auf der Kellner-Seite bleibt als Fallback
+          }
+        }
+
         try {
           await ctx.selectEvent(eventId, role);
           ctx.navigate(role === "barkeeper" ? "/dashboard" : "/kellner", { replace: true });

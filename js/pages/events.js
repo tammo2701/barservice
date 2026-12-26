@@ -105,6 +105,13 @@ export function renderEventsPage(container, ctx) {
                     }">
                               ${ev.archived ? "Wiederherstellen" : "Archivieren"}
                             </button>
+                            ${
+                              ev.archived
+                                ? `<button type="button" class="btn btn-danger btn-sm" data-delete-id="${escapeHtml(
+                                    ev.id
+                                  )}">Endgültig löschen</button>`
+                                : ""
+                            }
                           </div>
                         </div>
                       </article>
@@ -195,6 +202,34 @@ export function renderEventsPage(container, ctx) {
         });
         if (error) {
           errorMsg = formatErrorMessage(error.message, "Aktion fehlgeschlagen.");
+          draw();
+          return;
+        }
+        await ctx.refreshEvents();
+        await load();
+      })
+    );
+
+    container.querySelectorAll("[data-delete-id]").forEach((btn) =>
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.deleteId;
+        const ev = events.find((item) => item.id === id);
+        if (!ev) return;
+
+        const ok = await openConfirmDialog({
+          title: `„${formatEventName(ev.name)}“ endgültig löschen?`,
+          message:
+            "Dieses archivierte Event sowie alle zugehörigen Bestellungen, Benachrichtigungen und Getränke-Zuordnungen werden unwiderruflich gelöscht.",
+          confirmLabel: "Endgültig löschen",
+          variant: "danger",
+        });
+        if (!ok) return;
+
+        const { error } = await rpc("delete_archived_event", {
+          p_event_id: id,
+        });
+        if (error) {
+          errorMsg = formatErrorMessage(error.message, "Event konnte nicht gelöscht werden.");
           draw();
           return;
         }

@@ -1,5 +1,5 @@
 // Öffentliche Seite: Self-Service Bestellung per QR-Code (/order/:qr_token)
-import { rpc } from "../supabase.js";
+import { rpc, select } from "../supabase.js";
 import { compareTableNames, escapeHtml, formatErrorMessage } from "../utils.js";
 
 function formatPrice(value) {
@@ -32,7 +32,10 @@ export function renderSelfServicePage(container, ctx, params) {
 
     const { data, error } = await rpc("get_event_catalog_public", { p_qr_token: qrToken });
     if (error || !data) {
-      errorMsg = formatErrorMessage(error?.message, "Dieser Bestell-Link ist ungültig oder abgelaufen.");
+      errorMsg = formatErrorMessage(
+        error?.message,
+        "Dieser Bestell-Link ist ungültig oder abgelaufen."
+      );
       loading = false;
       draw();
       return;
@@ -45,7 +48,17 @@ export function renderSelfServicePage(container, ctx, params) {
       category: d.category || "Sonstiges",
       price: d.price,
     }));
-    tables = (data.tables ?? []).sort((a, b) => compareTableNames(a.name, b.name));
+
+    // Tische bevorzugt aus dem Public-RPC übernehmen; falls leer, Fallback-Abfrage
+    let loadedTables = Array.isArray(data.tables) ? data.tables : [];
+    if (loadedTables.length === 0) {
+      const tblRes = await select("tables", { filters: { active: "eq.true" } });
+      if (!tblRes.error && Array.isArray(tblRes.data)) {
+        loadedTables = tblRes.data;
+      }
+    }
+
+    tables = loadedTables.sort((a, b) => compareTableNames(a.name, b.name));
     pickDefaultTable();
     loading = false;
     draw();
@@ -68,6 +81,9 @@ export function renderSelfServicePage(container, ctx, params) {
       return sum + (Number.isFinite(p) && p > 0 ? p * item.qty : 0);
     }, 0);
 
+  const getSelectedTableName = () =>
+    tables.find((t) => t.id === selectedTableId)?.name ?? "Self-Service";
+
   const draw = () => {
     if (loading) {
       container.innerHTML = `<div class="page-loading">Lädt Speisekarte …</div>`;
@@ -76,9 +92,9 @@ export function renderSelfServicePage(container, ctx, params) {
 
     if (doneSummary) {
       container.innerHTML = `
-        <div class="page" style="max-width:560px">
-          <div class="done-card">
-            <h1 class="page-title">Bestellung erhalten!</h1>
+        <div class="self-page self-page-centered">
+          <div class="done-card self-done">
+            <h1 class="self-title">Bestellung erhalten!</h1>
             <p class="page-subtitle">
               Danke${doneSummary.customerName ? `, ${escapeHtml(doneSummary.customerName)}` : ""}!
               Deine Bestellung für <strong>${escapeHtml(doneSummary.tableName)}</strong> wird zubereitet.
@@ -103,7 +119,9 @@ export function renderSelfServicePage(container, ctx, params) {
                 ? `<div class="done-total">Gesamt: ${escapeHtml(formatPrice(doneSummary.total))}</div>`
                 : ""
             }
-            <button type="button" class="btn btn-primary" data-new-order>Noch etwas bestellen</button>
+            <button type="button" class="btn btn-primary btn-block" data-new-order>
+              Noch etwas bestellen
+            </button>
           </div>
         </div>
       `;
@@ -120,7 +138,7 @@ export function renderSelfServicePage(container, ctx, params) {
 
     if (!eventInfo) {
       container.innerHTML = `
-        <div class="page" style="max-width:560px">
+        <div class="self-page self-page-centered">
           <div class="alert-error">${escapeHtml(errorMsg ?? "Bestell-Link ungültig.")}</div>
         </div>
       `;
@@ -130,43 +148,67 @@ export function renderSelfServicePage(container, ctx, params) {
     const categories = Array.from(new Set(drinks.map((d) => d.category)));
     const totalQty = getTotalQty();
     const totalPrice = getTotalPrice();
+    const noTable = tables.find((t) => t.name === "Kein Tisch") ?? null;
+    const regularTables = tables.filter((t) => t !== noTable);
 
     container.innerHTML = `
-      <div class="page" style="max-width:720px;padding-bottom:96px">
-        <div class="page-head">
-          <div>
-            <h1 class="page-title">${escapeHtml(eventInfo.name ?? "Barservice")}</h1>
-            <p class="page-subtitle">Wähle deine Getränke und sende die Bestellung direkt an die Bar.</p>
-          </div>
-        </div>
+      <div class="self-page">
+        <header class="self-header">
+          <h1 class="self-title">${escapeHtml(eventInfo.name ?? "Barservice")}</h1>
+          <p class="self-subtitle">Wähle deinen Tisch und deine Getränke.</p>
+        </header>
 
         ${errorMsg ? `<div class="alert-error" role="alert">${escapeHtml(errorMsg)}</div>` : ""}
 
-        <div class="panel">
-          <div class="form-grid">
+        <section class="panel self-setup" aria-label="Bestellangaben">
+          <div class="self-field-group">
+            <div class="self-label-row">
+              <span class="self-label">Wo sitzt du?</span>
+              ${
+                tables.length > 0
+                  ? `<span class="badge">${escapeHtml(getSelectedTableName())}</span>`
+                  : ""
+              }
+            </div>
             ${
               tables.length > 0
-                ? `<label class="field">Tisch
-                    <select data-table-select>
-                      ${tables
-                        .map(
-                          (t) =>
-                            `<option value="${escapeHtml(t.id)}" ${
-                              t.id === selectedTableId ? "selected" : ""
-                            }>${escapeHtml(t.name)}</option>`
-                        )
-                        .join("")}
-                    </select>
-                  </label>`
-                : ""
+                ? `<div class="self-table-grid" role="radiogroup" aria-label="Tisch wählen">
+                    ${regularTables
+                      .map(
+                        (t) =>
+                          `<button
+                            type="button"
+                            class="self-table-chip ${t.id === selectedTableId ? "selected" : ""}"
+                            data-pick-table="${escapeHtml(t.id)}"
+                            aria-pressed="${t.id === selectedTableId ? "true" : "false"}"
+                          >${escapeHtml(t.name)}</button>`
+                      )
+                      .join("")}
+                    ${
+                      noTable
+                        ? `<button
+                            type="button"
+                            class="self-table-chip ${noTable.id === selectedTableId ? "selected" : ""}"
+                            data-pick-table="${escapeHtml(noTable.id)}"
+                            aria-pressed="${noTable.id === selectedTableId ? "true" : "false"}"
+                          >Kein Tisch</button>`
+                        : ""
+                    }
+                  </div>`
+                : `<p class="panel-hint">Aktuell sind keine öffentlichen Tische verfügbar.</p>`
             }
-            <label class="field">Dein Name (optional)
-              <input type="text" data-customer-name value="${escapeHtml(
-                customerName
-              )}" placeholder="z. B. Alex" autocomplete="name" />
-            </label>
           </div>
-        </div>
+
+          <label class="field">Dein Name (optional)
+            <input
+              type="text"
+              data-customer-name
+              value="${escapeHtml(customerName)}"
+              placeholder="z. B. Alex"
+              autocomplete="name"
+            />
+          </label>
+        </section>
 
         ${
           drinks.length === 0
@@ -174,9 +216,9 @@ export function renderSelfServicePage(container, ctx, params) {
             : categories
                 .map(
                   (cat) => `
-              <section class="drink-category">
+              <section class="drink-category self-category">
                 <h2 class="section-title">${escapeHtml(cat)}</h2>
-                <div class="drink-list">
+                <div class="self-drink-grid">
                   ${drinks
                     .filter((d) => d.category === cat)
                     .map((d) => {
@@ -184,23 +226,26 @@ export function renderSelfServicePage(container, ctx, params) {
                       const priceStr = formatPrice(d.price);
                       // Keine verschachtelten <button>-Elemente: Container ist div[role="button"]
                       return `
-                        <div class="drink-row" role="button" tabindex="0" data-add-drink="${escapeHtml(
-                          d.id
-                        )}">
-                          <div>
+                        <div
+                          class="self-drink-card ${qty > 0 ? "in-cart" : ""}"
+                          role="button"
+                          tabindex="0"
+                          data-add-drink="${escapeHtml(d.id)}"
+                        >
+                          <div class="self-drink-info">
                             <span class="drink-name">${escapeHtml(d.name)}</span>
-                            ${priceStr ? `<div class="drink-price">${escapeHtml(priceStr)}</div>` : ""}
+                            ${priceStr ? `<span class="drink-price">${escapeHtml(priceStr)}</span>` : ""}
                           </div>
-                          <div class="qty-controls" data-stop>
+                          <div class="qty-controls self-qty-controls" data-stop>
                             ${
                               qty > 0
-                                ? `<button type="button" class="btn btn-sm" data-dec-drink="${escapeHtml(
+                                ? `<button type="button" class="btn self-qty-btn" data-dec-drink="${escapeHtml(
                                     d.id
                                   )}" aria-label="Weniger">−</button>
                                    <span class="qty-value">${qty}</span>`
                                 : ""
                             }
-                            <button type="button" class="btn btn-accent btn-sm" data-inc-drink="${escapeHtml(
+                            <button type="button" class="btn btn-accent self-qty-btn" data-inc-drink="${escapeHtml(
                               d.id
                             )}" aria-label="Mehr">+</button>
                           </div>
@@ -214,9 +259,11 @@ export function renderSelfServicePage(container, ctx, params) {
                 )
                 .join("")
         }
+      </div>
 
-        <div class="sticky-footer">
-          <button type="button" class="btn btn-primary btn-lg" data-submit-order ${
+      <footer class="self-footer">
+        <div class="self-footer-inner">
+          <button type="button" class="btn btn-primary btn-lg btn-block" data-submit-order ${
             sending || totalQty === 0 ? "disabled" : ""
           }>
             ${
@@ -228,15 +275,15 @@ export function renderSelfServicePage(container, ctx, params) {
             }
           </button>
         </div>
-      </div>
+      </footer>
     `;
 
-    const tableSelect = container.querySelector("[data-table-select]");
-    if (tableSelect) {
-      tableSelect.addEventListener("change", () => {
-        selectedTableId = tableSelect.value;
-      });
-    }
+    container.querySelectorAll("[data-pick-table]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        selectedTableId = btn.dataset.pickTable;
+        draw();
+      })
+    );
 
     const nameInput = container.querySelector("[data-customer-name]");
     if (nameInput) {
@@ -304,9 +351,8 @@ export function renderSelfServicePage(container, ctx, params) {
         return;
       }
 
-      const table = tables.find((t) => t.id === selectedTableId);
       doneSummary = {
-        tableName: table?.name ?? "Self-Service",
+        tableName: getSelectedTableName(),
         customerName: customerName.trim(),
         items,
         total: getTotalPrice(),

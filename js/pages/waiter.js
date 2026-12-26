@@ -21,6 +21,52 @@ export function renderWaiterPage(container, ctx) {
   let sending = false;
   let errorMsg = null;
   let doneSummary = null;
+  let notifyBannerDismissed = false;
+
+  const getNotifyBannerHtml = () => {
+    if (notifyBannerDismissed || !("Notification" in window)) return "";
+    if (Notification.permission === "granted") return "";
+    if (Notification.permission === "denied") {
+      return `
+        <div class="notify-permission-banner" role="status">
+          <p>Benachrichtigungen sind im Browser blockiert. Erlaube sie in den Website-Einstellungen, damit du Abholungen sofort mitbekommst.</p>
+          <div class="notify-permission-actions">
+            <button type="button" class="btn btn-ghost btn-sm" data-dismiss-notify-banner>Schließen</button>
+          </div>
+        </div>
+      `;
+    }
+    return `
+      <div class="notify-permission-banner" role="region" aria-label="Benachrichtigungen aktivieren">
+        <p><strong>Benachrichtigungen erlauben</strong> – damit du sofort mitbekommst, wenn eine Bestellung an der Bar fertig ist.</p>
+        <div class="notify-permission-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-enable-notify>Erlauben</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-dismiss-notify-banner>Später</button>
+        </div>
+      </div>
+    `;
+  };
+
+  const bindNotifyBanner = () => {
+    const enableBtn = container.querySelector("[data-enable-notify]");
+    if (enableBtn) {
+      enableBtn.addEventListener("click", async () => {
+        try {
+          await Notification.requestPermission();
+        } catch {
+          // optional
+        }
+        draw();
+      });
+    }
+    const dismissBtn = container.querySelector("[data-dismiss-notify-banner]");
+    if (dismissBtn) {
+      dismissBtn.addEventListener("click", () => {
+        notifyBannerDismissed = true;
+        draw();
+      });
+    }
+  };
 
   const load = async () => {
     const [tablesRes, catalogRes] = await Promise.all([
@@ -342,6 +388,7 @@ export function renderWaiterPage(container, ctx) {
 
     container.innerHTML = `
       <div class="page">
+        ${getNotifyBannerHtml()}
         <h1 class="page-title">Für welchen Tisch?</h1>
         <div class="table-grid">
           ${regularTables
@@ -362,6 +409,8 @@ export function renderWaiterPage(container, ctx) {
         </div>
       </div>
     `;
+
+    bindNotifyBanner();
 
     container.querySelectorAll("[data-table-id]").forEach((btn) =>
       btn.addEventListener("click", () => {
